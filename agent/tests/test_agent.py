@@ -2,6 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
+from langchain_ollama import ChatOllama
+from langchain_openai import ChatOpenAI
 
 from agent import main
 from backend.main import app
@@ -121,8 +123,20 @@ def test_instructions_come_from_the_backend():
 def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
-    assert main.model().model_name == "openai/gpt-6-luna"
-    assert main.model().reasoning_effort == "low"
-    assert main.model().max_retries == main.MODEL_RETRIES
+    llm = main.model()
+    assert isinstance(llm, ChatOpenAI)
+    assert llm.model_name == "openai/gpt-6-luna"
+    assert llm.reasoning_effort == "low"
+    assert llm.max_retries == main.MODEL_RETRIES
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
-    assert main.model().model_name == "openrouter/free"
+    llm = main.model()
+    assert isinstance(llm, ChatOpenAI)
+    assert llm.model_name == "openrouter/free"
+
+
+def test_ollama_model_name(monkeypatch):
+    monkeypatch.setenv("MODEL_NAME", "ollama/qwen3.5:4b")
+    llm = main.model()
+    assert isinstance(llm, ChatOllama)
+    assert llm.model == "qwen3.5:4b"
+    assert llm.num_ctx == main.OLLAMA_CONTEXT

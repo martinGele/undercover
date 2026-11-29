@@ -11,6 +11,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
+from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
@@ -22,6 +23,9 @@ DEFAULT_MODEL = "openai/gpt-6-luna"
 STEP_LENGTH = 300
 # Backoff long enough to wait out a per-minute rate limit.
 MODEL_RETRIES = 10
+OLLAMA_PREFIX = "ollama/"
+# Ollama's default of 4,096 tokens cuts off the instructions, policy wording and tools.
+OLLAMA_CONTEXT = 16384
 
 
 def backend() -> httpx.Client:
@@ -155,9 +159,16 @@ class StepRecorder(BaseCallbackHandler):
             self.record(f"{output.name} was refused: {output.content}")
 
 
-def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or GPT-6 Luna by default."""
+def model() -> BaseChatModel:
+    """Return the model named in MODEL_NAME, or GPT-6 Luna by default.
+
+    A name starting with ollama/, such as ollama/qwen3.5:4b, runs on local Ollama.
+    """
     name = os.getenv("MODEL_NAME")
+    if name and name.startswith(OLLAMA_PREFIX):
+        return ChatOllama(
+            model=name.removeprefix(OLLAMA_PREFIX), num_ctx=OLLAMA_CONTEXT
+        )
     return ChatOpenAI(
         model=name or DEFAULT_MODEL,
         base_url=OPENROUTER_BASE_URL,

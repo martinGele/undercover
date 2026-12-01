@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -28,7 +30,9 @@ def script(claim_id, decision, payout, pay=None):
         tool_call("get_claim", claim_id=claim_id),
         tool_call("get_policy", claim_id=claim_id),
         tool_call("get_claim_history", claim_id=claim_id),
-        tool_call("get_policy_wording"),
+        tool_call("list_sections"),
+        tool_call("read_section", document="wording", section=3),
+        tool_call("read_section", document="manual", section=9),
         tool_call(
             "record_decision",
             claim_id=claim_id,
@@ -64,7 +68,9 @@ def test_run_works_a_claim_end_to_end():
         "Reading the claim",
         "Reading the policy and its plan",
         "Reading the customer's earlier claims",
-        "Reading the policy wording",
+        "Reading the contents of the policy wording and the claims manual",
+        "Reading the policy wording, section 3, Trip Delay",
+        "Reading the claims manual, section 9, Repeat claims",
         "Recording the decision: approve, payout $420.00, Section 3, Trip Delay."
         " The delay is covered.",
         "Paying $420.00",
@@ -120,14 +126,37 @@ def test_instructions_come_from_the_backend():
     assert main.instructions() == client.get("/api/instructions").json()["text"]
 
 
+def test_instructions_name_exactly_the_agents_tools():
+    named = set(re.findall(r"`([a-z_]+)`", main.instructions()))
+    assert named == {t.name for t in main.TOOLS}
+
+
+def test_a_section_that_does_not_exist_is_refused():
+    main.run(
+        "CLM-1001",
+        "thread-3",
+        StubModel(
+            messages=iter(
+                [
+                    tool_call("read_section", document="manual", section=99),
+                    AIMessage(content="Stopped."),
+                ]
+            )
+        ),
+    )
+    steps = [s["text"] for s in client.get("/api/claims/CLM-1001/steps").json()]
+    assert steps[0].startswith("read_section was refused: Refused (404)")
+
+
 def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
     llm = main.model()
     assert isinstance(llm, ChatOpenAI)
-    assert llm.model_name == "openai/gpt-6-luna"
+    assert llm.model_name == "deepseek/deepseek-v4.1-flash"
     assert llm.reasoning_effort == "low"
     assert llm.max_retries == main.MODEL_RETRIES
+    assert llm.request_timeout == main.MODEL_TIMEOUT
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     llm = main.model()
     assert isinstance(llm, ChatOpenAI)

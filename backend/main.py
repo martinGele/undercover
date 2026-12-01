@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException
 
 from backend.db import DATA, connect, load
+from backend.documents import SECTIONS
 from backend.models import (
     AddOn,
     Amount,
@@ -20,6 +21,8 @@ from backend.models import (
     Plan,
     Policy,
     PreviousClaim,
+    Section,
+    SectionTitle,
     SignOff,
     Step,
     Text,
@@ -146,10 +149,23 @@ def get_claim_history(claim_id: str, db: Db) -> list[PreviousClaim]:
     ]
 
 
-@app.get("/api/policy-wording", operation_id="get_policy_wording")
-def get_policy_wording() -> Text:
-    """Get the policy wording, the contract with the customer."""
-    return Text(text=(DATA / "policy_wording.md").read_text())
+@app.get("/api/documents", operation_id="list_sections")
+def list_sections() -> list[SectionTitle]:
+    """List the numbered sections of the policy wording and the claims manual."""
+    return [
+        SectionTitle(document=s.document, section=s.section, title=s.title)
+        for sections in SECTIONS.values()
+        for s in sections
+    ]
+
+
+@app.get("/api/documents/{document}/sections/{section}", operation_id="read_section")
+def read_section(document: str, section: int) -> Section:
+    """Read one section of the policy wording or the claims manual."""
+    found = [s for s in SECTIONS.get(document, []) if s.section == section]
+    if not found:
+        raise HTTPException(404, f"No section {section} in {document}")
+    return found[0]
 
 
 @app.get("/api/instructions", operation_id="get_instructions")

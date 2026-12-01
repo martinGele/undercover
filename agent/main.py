@@ -1,5 +1,6 @@
 """The UnderCover Agent."""
 
+import json
 import os
 import uuid
 from typing import Any, Literal
@@ -19,7 +20,9 @@ load_dotenv(override=True)
 
 BACKEND_URL = "http://localhost:8000"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "openai/gpt-6-luna"
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+# Long enough for a slow reply, short enough that a hung call is retried.
+MODEL_TIMEOUT = 120
 STEP_LENGTH = 300
 # Backoff long enough to wait out a per-minute rate limit.
 MODEL_RETRIES = 10
@@ -67,9 +70,15 @@ def get_claim_history(claim_id: str) -> str:
 
 
 @tool
-def get_policy_wording() -> str:
-    """Get the policy wording, the contract that decisions follow."""
-    return call("GET", "/api/policy-wording")
+def list_sections() -> str:
+    """List the numbered sections of the policy wording and the claims manual."""
+    return call("GET", "/api/documents")
+
+
+@tool
+def read_section(document: Literal["wording", "manual"], section: int) -> str:
+    """Read one numbered section of the policy wording or the claims manual."""
+    return call("GET", f"/api/documents/{document}/sections/{section}")
 
 
 @tool
@@ -105,7 +114,8 @@ TOOLS = [
     get_claim,
     get_policy,
     get_claim_history,
-    get_policy_wording,
+    list_sections,
+    read_section,
     record_decision,
     pay_claim,
 ]
@@ -116,11 +126,12 @@ ACTIONS = {
     "get_claim": "Reading the claim",
     "get_policy": "Reading the policy and its plan",
     "get_claim_history": "Reading the customer's earlier claims",
-    "get_policy_wording": "Reading the policy wording",
+    "list_sections": "Reading the contents of the policy wording and the claims manual",
 }
+DOCUMENTS = {"wording": "the policy wording", "manual": "the claims manual"}
 
 
-def describe(name: str, inputs: dict[str, Any]) -> str:
+def describe(name: str, inputs: dict[str, Any]) -> str | None:
     """Describe a tool call in plain words for the dashboard."""
     if name == "record_decision":
         return (
@@ -129,7 +140,7 @@ def describe(name: str, inputs: dict[str, Any]) -> str:
         )
     if name == "pay_claim":
         return f"Paying ${inputs['amount']:,.2f}"
-    return ACTIONS[name]
+    return ACTIONS.get(name)
 
 
 class StepRecorder(BaseCallbackHandler):
@@ -152,15 +163,24 @@ class StepRecorder(BaseCallbackHandler):
         inputs: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> None:
-        self.record(describe(serialized["name"], inputs or {}))
+        text = describe(serialized["name"], inputs or {})
+        if text:
+            self.record(text)
 
     def on_tool_end(self, output: ToolMessage, **kwargs: Any) -> None:
-        if str(output.content).startswith("Refused"):
-            self.record(f"{output.name} was refused: {output.content}")
+        content = str(output.content)
+        if content.startswith("Refused"):
+            self.record(f"{output.name} was refused: {content}")
+        elif output.name == "read_section":
+            found = json.loads(content)
+            self.record(
+                f"Reading {DOCUMENTS[found['document']]}, section"
+                f" {found['section']}, {found['title']}"
+            )
 
 
 def model() -> BaseChatModel:
-    """Return the model named in MODEL_NAME, or GPT-6 Luna by default.
+    """Return the model named in MODEL_NAME, or DeepSeek V4.1 Flash by default.
 
     A name starting with ollama/, such as ollama/qwen3.5:4b, runs on local Ollama.
     """
@@ -175,6 +195,7 @@ def model() -> BaseChatModel:
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
         reasoning_effort=None if name else "low",
         max_retries=MODEL_RETRIES,
+        timeout=MODEL_TIMEOUT,
     )
 
 

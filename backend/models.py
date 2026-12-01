@@ -135,6 +135,16 @@ class Text(BaseModel):
     text: str
 
 
+class SectionTitle(BaseModel):
+    document: str
+    section: int
+    title: str
+
+
+class Section(SectionTitle):
+    text: str
+
+
 class Amount(BaseModel):
     amount: float = Field(gt=0)
 

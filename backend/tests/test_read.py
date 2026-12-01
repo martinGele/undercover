@@ -60,9 +60,42 @@ def test_history_has_no_personal_details():
         assert field not in response.text
 
 
-def test_policy_wording():
-    text = client.get("/api/policy-wording").json()["text"]
-    assert text.startswith("# UnderCover Travel Insurance: Policy Wording")
+def test_list_sections():
+    sections = client.get("/api/documents").json()
+    numbers = {
+        doc: [s["section"] for s in sections if s["document"] == doc]
+        for doc in ["wording", "manual"]
+    }
+    assert numbers == {"wording": list(range(13)), "manual": list(range(15))}
+    assert {
+        "document": "manual",
+        "section": 9,
+        "title": "Repeat claims",
+    } in sections
+
+
+def test_read_section():
+    repeat = client.get("/api/documents/manual/sections/9").json()
+    assert repeat["title"] == "Repeat claims"
+    assert "third claim within any 12 month period" in repeat["text"]
+    assert not repeat["text"].startswith("##")
+    delay = client.get("/api/documents/wording/sections/3").json()
+    assert delay["title"] == "Trip Delay"
+    assert "## 4." not in delay["text"]
+    intro = client.get("/api/documents/wording/sections/0").json()
+    assert intro["title"] == "UnderCover Travel Insurance: Policy Wording"
+    assert intro["text"].startswith("Version 2026.1")
+
+
+@pytest.mark.parametrize(
+    "path", ["/api/documents/manual/sections/15", "/api/documents/memo/sections/1"]
+)
+def test_unknown_section(path):
+    assert client.get(path).status_code == 404
+
+
+def test_whole_wording_is_gone():
+    assert client.get("/api/policy-wording").status_code == 404
 
 
 def test_instructions():
@@ -82,7 +115,23 @@ def test_health():
 def test_operation_ids():
     paths = client.get("/openapi.json").json()["paths"]
     ids = {op["operationId"] for path in paths.values() for op in path.values()}
-    assert {"list_claims", "get_claim", "get_policy", "get_claim_history"} <= ids
+    assert ids == {
+        "health",
+        "list_claims",
+        "get_claim",
+        "get_policy",
+        "get_claim_history",
+        "list_sections",
+        "read_section",
+        "get_instructions",
+        "list_handlers",
+        "start_claim",
+        "list_steps",
+        "add_step",
+        "record_decision",
+        "pay_claim",
+        "sign_off_claim",
+    }
 
 
 def test_reset_restores_the_seed():

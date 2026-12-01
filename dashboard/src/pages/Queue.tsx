@@ -3,12 +3,14 @@ import { api } from "../api";
 import { claimType, money, statusLabels } from "../format";
 import { StatusBadge } from "../StatusBadge";
 import { REFRESH_MS, useData } from "../useData";
+import { RunPanel } from "./RunPanel";
 
 const order: Status[] = [
   "waiting",
   "in_progress",
   "awaiting_signoff",
   "decided",
+  "needs_handler",
 ];
 
 function Counts({ claims }: Readonly<{ claims: ClaimSummary[] }>) {
@@ -35,6 +37,7 @@ export function Queue() {
     <>
       <h1>Claims queue</h1>
       <Counts claims={claims} />
+      <RunPanel />
       <section className="panel">
         <table>
           <thead>

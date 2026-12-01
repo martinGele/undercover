@@ -117,7 +117,7 @@ main {
 
 .counts {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 1rem;
   margin-bottom: 1rem;
 }
@@ -152,6 +152,10 @@ main {
 
 .count.decided span:last-child::before {
   background: var(--sea-green);
+}
+
+.count.needs_handler span:last-child::before {
+  background: var(--raspberry);
 }
 
 .count .number {
@@ -194,7 +198,8 @@ tbody tr + tr td {
   color: var(--midnight);
 }
 
-.badge.waiting {
+.badge.waiting,
+.badge.to_do {
   background: var(--cerulean);
   color: #ffffff;
 }
@@ -207,8 +212,15 @@ tbody tr + tr td {
   background: var(--coral);
 }
 
-.badge.decided {
+.badge.decided,
+.badge.done {
   background: var(--sea-green);
+}
+
+.badge.needs_handler,
+.badge.left_for_handler {
+  background: var(--raspberry);
+  color: #ffffff;
 }
 
 .claim-header {
@@ -273,6 +285,28 @@ blockquote {
 
 .steps li + li {
   border-top: 1px solid var(--rule);
+}
+
+.todos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.todos li {
+  padding: 0.35rem 0;
+}
+
+.todos .badge {
+  min-width: 7.5rem;
+  text-align: center;
+  margin-right: 0.5rem;
+}
+
+.summary {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  margin: 0;
 }
 
 button,

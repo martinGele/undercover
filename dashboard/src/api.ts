@@ -1,4 +1,6 @@
-export type Status = "waiting" | "in_progress" | "awaiting_signoff" | "decided";
+export type Status =
+  "waiting" | "in_progress" | "awaiting_signoff" | "decided" | "needs_handler";
+export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
 export type DecisionKind = "approve" | "decline" | "refer";
 
 export interface ClaimSummary {
@@ -54,6 +56,7 @@ export interface Claim {
   status: Status;
   decision: Decision | null;
   payment: Payment | null;
+  failures: number;
 }
 
 export interface Policy {
@@ -75,6 +78,20 @@ export interface Step {
   id: number;
   text: string;
   created_at: string;
+}
+
+export interface Todo {
+  text: string;
+  status: TodoStatus;
+}
+
+export interface Run {
+  run_id: number;
+  cap: number;
+  started_at: string;
+  finished_at: string | null;
+  summary: string | null;
+  todos: Todo[];
 }
 
 export interface Instructions {
@@ -100,6 +117,7 @@ export const api = {
   claim: (id: string) => request<Claim>(`/api/claims/${id}`),
   policy: (id: string) => request<Policy>(`/api/claims/${id}/policy`),
   steps: (id: string) => request<Step[]>(`/api/claims/${id}/steps`),
+  currentRun: () => request<Run | null>("/api/runs/current"),
   instructions: () => request<Instructions>("/api/instructions"),
   handlers: () => request<Handler[]>("/api/handlers"),
   signOff: (id: string, handlerId: string) =>

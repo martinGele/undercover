@@ -29,6 +29,29 @@ it("shows the queue with counts by state", async () => {
   expect(screen.getAllByText("Decided")).toHaveLength(2);
 });
 
+it("counts and badges claims left for a handler", async () => {
+  mockApi({
+    "/api/claims": [
+      summary,
+      { ...summary, claim_id: "CLM-1002", status: "needs_handler" },
+    ],
+    "/api/runs/current": null,
+  });
+  render(<App />);
+  const row = (await screen.findByRole("link", { name: "CLM-1002" })).closest(
+    "tr",
+  );
+  expect(row).not.toBeNull();
+  expect(
+    within(row as HTMLElement).getByText("Left for a handler").className,
+  ).toBe("badge needs_handler");
+  const counts = screen.getByRole("region", { name: "Claims by state" });
+  expect(
+    within(counts).getByText("Left for a handler").previousSibling?.textContent,
+  ).toBe("1");
+  expect(await screen.findByText("The agent has not run yet.")).toBeDefined();
+});
+
 it("shows an error when the queue fails to load", async () => {
   mockApi({});
   render(<App />);

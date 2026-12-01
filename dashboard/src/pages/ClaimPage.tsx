@@ -13,7 +13,11 @@ function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
     return (
       <section className="panel">
         <h2>Decision</h2>
-        <p>The agent has not decided this claim yet.</p>
+        <p>
+          {claim.status === "needs_handler"
+            ? "The agent failed twice on this claim, so it is left for a handler. The agent's steps show what went wrong."
+            : "The agent has not decided this claim yet."}
+        </p>
       </section>
     );
   }

@@ -241,11 +241,11 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Vitest tests cover the to-do panel with all four statuses, the message before any run, the summary, and the "Left for a handler" badge and count
-- [ ] Playwright: a run started and given a to-do list through the API shows on the queue page. Items marked done through the API are ticked off without a reload, and the summary appears once the run is finished
-- [ ] Playwright: a claim failed twice through the API shows "Left for a handler" on the queue page and on its claim page, with both failure steps
-- [ ] Playwright MCP shows the to-do panel and the new badge in light and dark mode, following `docs/BRAND.md`
-- [ ] `npm run check:ts` and `npm run e2e` pass, with coverage at or above 80% and no `any`
+- [x] Vitest tests cover the to-do panel with all four statuses, the message before any run, the summary, and the "Left for a handler" badge and count
+- [x] Playwright: a run started and given a to-do list through the API shows on the queue page. Items marked done through the API are ticked off without a reload, and the summary appears once the run is finished
+- [x] Playwright: a claim failed twice through the API shows "Left for a handler" on the queue page and on its claim page, with both failure steps
+- [x] Playwright MCP shows the to-do panel and the new badge in light and dark mode, following `docs/BRAND.md`
+- [x] `npm run check:ts` and `npm run e2e` pass, with coverage at or above 80% and no `any`
 
 ## Phase 6: A capped run on the real model, and the docs
 

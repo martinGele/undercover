@@ -165,3 +165,27 @@ it("has no sign-off for a declined claim", async () => {
   expect(await screen.findByText("Not covered.")).toBeDefined();
   expect(screen.queryByRole("region", { name: "Sign-off" })).toBeNull();
 });
+
+it("says when a claim is left for a handler", async () => {
+  mockApi({
+    "/api/claims/CLM-1001": { ...claim, status: "needs_handler", failures: 2 },
+    "/api/claims/CLM-1001/policy": policy,
+    "/api/claims/CLM-1001/steps": [
+      {
+        id: 1,
+        text: "Failed: RuntimeError: 502. It has failed twice and is left for a handler.",
+        created_at: "2026-12-01 19:12:15",
+      },
+    ],
+  });
+  render(<ClaimPage claimId="CLM-1001" />);
+  expect(
+    await screen.findByText(
+      /failed twice on this claim, so it is left for a handler/,
+    ),
+  ).toBeDefined();
+  expect(screen.getAllByText("Left for a handler")[0].className).toBe(
+    "badge needs_handler",
+  );
+  expect(await screen.findByText(/It has failed twice/)).toBeDefined();
+});

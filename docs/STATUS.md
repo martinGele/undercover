@@ -1,6 +1,6 @@
 # Status
 
-The pilot is built: every phase of `docs/PLAN.md` is done. The harness (`docs/HARNESS.md`) is being built from `docs/PLAN_HARNESS.md`: Phases 1 to 4 are done.
+The pilot is built: every phase of `docs/PLAN.md` is done. The harness (`docs/HARNESS.md`) is being built from `docs/PLAN_HARNESS.md`: Phases 1 to 5 are done.
 
 ## What's built
 
@@ -15,8 +15,8 @@ The pilot is built: every phase of `docs/PLAN.md` is done. The harness (`docs/HA
   - The claim agent is never handed the wording or the manual whole: it reads their contents and then the sections the claim needs, and each section it reads is a step on the claim. It posts each step in plain words, and posts refusals in full. Its instructions are in `backend/instructions/claim.md`, and the queue agent's in `backend/instructions/queue.md`.
   - Middleware: model calls and backend timeouts in tools are retried three times before the claim counts as failed, and a claim agent still going after 40 model calls is stopped.
   - `agent/model.py`: `deepseek/deepseek-v4.1-flash` on OpenRouter with low reasoning effort, or `MODEL_NAME` if set. The client retries rate-limited calls for about a minute and abandons a call after 120 seconds. A `MODEL_NAME` starting with `ollama/`, such as `ollama/qwen3.5:4b`, runs on the local Ollama server with a 16,384-token context, since Ollama's default of 4,096 cuts off the instructions. The model must support tools in Ollama.
-- `dashboard/`: React pages for the queue (counts by state and every claim), each claim in full with its decision, policy and the agent's steps, and the agent's two sets of instructions (running the queue and working a claim), read only. Hash routes: `#/`, `#/claims/CLM-1001` and `#/instructions`. Light and dark mode follow the system setting. The queue and claim pages refresh every two seconds. A claim waiting for sign-off has a panel where a handler signs off and releases the payment.
-- `e2e/`: Playwright tests on their own backend (port 8001, database `e2e/e2e.db`, rebuilt each run) and dashboard (port 5174), so they never touch the dev database. They drive the API as the agent would, with no model calls.
+- `dashboard/`: React pages for the queue (counts by state, the agent's to-do list for the current run with its summary once finished, and every claim), each claim in full with its decision, policy and the agent's steps, and the agent's two sets of instructions (running the queue and working a claim), read only. Hash routes: `#/`, `#/claims/CLM-1001` and `#/instructions`. Light and dark mode follow the system setting. The queue and claim pages refresh every two seconds. A claim waiting for sign-off has a panel where a handler signs off and releases the payment. A claim left for a handler has a Raspberry badge and says so on its page, and its steps show each failure.
+- `e2e/`: Playwright tests, including the to-do list filling in and a claim failed twice, on their own backend (port 8001, database `e2e/e2e.db`, rebuilt each run) and dashboard (port 5174), so they never touch the dev database. They drive the API as the agent would, with no model calls.
 
 ## Commands
 

@@ -47,6 +47,7 @@ export const claim: Claim = {
   status: "waiting",
   decision: null,
   payment: null,
+  failures: 0,
 };
 
 export const policy: Policy = {

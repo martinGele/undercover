@@ -1,7 +1,9 @@
 import re
+import time
 
-from langchain_core.messages import HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
+from agent import queue as queue_agent
 from agent.api import instructions
 from agent.model import RETRIES
 from agent.queue import MAX_REMINDERS, Run, queue_tools, run_queue
@@ -208,6 +210,77 @@ def test_the_run_counts_each_new_claim_once_against_its_cap():
     )
     assert run.take_on(claim("CLM-1004")) is None
     assert run.worked == ["CLM-1001"]
+
+
+def test_only_a_claim_still_to_work_counts_against_the_cap():
+    client.post("/api/claims/CLM-1001/start")
+    client.post("/api/claims/CLM-1003/start")
+    client.post(
+        "/api/claims/CLM-1003/decision",
+        json={
+            "decision": "approve",
+            "payout": 1500,
+            "reason": "Covered.",
+            "policy_section": "Section 7",
+        },
+    )
+    for _ in range(2):
+        client.post("/api/claims/CLM-1004/start")
+        client.post("/api/claims/CLM-1004/failure", json={"reason": "502."})
+    assert [claim(c)["status"] for c in ["CLM-1001", "CLM-1003", "CLM-1004"]] == [
+        "in_progress",
+        "awaiting_signoff",
+        "needs_handler",
+    ]
+    run = Run(1, 1)
+    assert run.take_on(claim("CLM-1003")) is None
+    assert run.take_on(claim("CLM-1004")) is None
+    assert run.worked == []
+    assert run.take_on(claim("CLM-1001")) is None
+    assert run.worked == ["CLM-1001"]
+    assert run.take_on(claim("CLM-1005")) == (
+        "Refused: this run is capped at 1 claims and has taken on 1."
+        " Leave CLM-1005 waiting."
+    )
+
+
+class SlowList(list[str]):
+    def append(self, item):
+        time.sleep(0.1)
+        super().append(item)
+
+
+class SlowRun(Run):
+    """A run slow to take a claim on, so two calls at once would both pass the cap
+    check but for the run's lock."""
+
+    def __init__(self, run_id, cap):
+        super().__init__(run_id, cap)
+        self.worked = SlowList()
+
+
+def test_two_claims_asked_for_at_once_keep_to_the_cap(monkeypatch):
+    monkeypatch.setattr(queue_agent, "Run", SlowRun)
+    both = AIMessage(
+        content="",
+        tool_calls=[*work("CLM-1001").tool_calls, *work("CLM-1004").tool_calls],
+    )
+    queue = StubModel(replies=[both, "Done."])
+    run_queue(
+        1,
+        queue,
+        claim_models(
+            CLM_1001=[script("CLM-1001")], CLM_1004=[script("CLM-1004", "decline", 0)]
+        ),
+    )
+    refused = [r for r in tool_results(queue) if r.startswith("Refused")]
+    assert len(refused) == 1
+    assert refused[0].startswith(
+        "Refused: this run is capped at 1 claims and has taken on 1."
+    )
+    statuses = [c["status"] for c in client.get("/api/claims").json()]
+    assert statuses.count("decided") == 1
+    assert statuses.count("waiting") == 24
 
 
 def test_a_queue_agent_that_keeps_failing_still_finishes_the_run():

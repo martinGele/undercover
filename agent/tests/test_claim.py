@@ -169,6 +169,13 @@ def test_a_decided_claim_is_not_worked_again():
     assert stub.seen == []
 
 
+def test_a_claim_left_in_progress_is_resumed():
+    client.post("/api/claims/CLM-1001/start")
+    line = work_claim("CLM-1001", StubModel(replies=script("CLM-1001")))
+    assert line == "CLM-1001: decided, approve, $420.00, paid"
+    assert claim("CLM-1001")["failures"] == 0
+
+
 def test_a_section_that_does_not_exist_is_refused():
     replies = [
         tool_call("read_section", document="manual", section=99),

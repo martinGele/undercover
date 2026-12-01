@@ -1,26 +1,25 @@
 import { useCallback, useState } from "react";
-import type { Claim } from "../api";
 import { api } from "../api";
 import { money } from "../format";
 import { useData } from "../useData";
 
 export function SignOff({
-  claim,
+  claimId,
+  payout,
   onSignedOff,
-}: Readonly<{ claim: Claim; onSignedOff: () => void }>) {
+}: Readonly<{ claimId: string; payout: number; onSignedOff: () => void }>) {
   const { data: handlers } = useData(api.handlers);
   const [handlerId, setHandlerId] = useState("");
   const [error, setError] = useState<string>();
-  const payout = claim.decision?.payout ?? 0;
 
   const signOff = useCallback(() => {
     api
-      .signOff(claim.claim_id, handlerId)
+      .signOff(claimId, handlerId)
       .then(onSignedOff)
       .catch((e: unknown) => {
         setError(String(e));
       });
-  }, [claim.claim_id, handlerId, onSignedOff]);
+  }, [claimId, handlerId, onSignedOff]);
 
   return (
     <section className="panel" aria-label="Sign-off">

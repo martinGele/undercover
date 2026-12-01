@@ -13,13 +13,23 @@ def waiting_claims() -> list[str]:
     return [c["claim_id"] for c in claims if c["status"] == "waiting"]
 
 
+def at_least_one(value: str) -> int:
+    """Read a cap from the command line, refusing one below 1."""
+    cap = int(value)
+    if cap < 1:
+        raise argparse.ArgumentTypeError("the cap must be at least 1")
+    return cap
+
+
 def main(args: list[str]) -> None:
     """Work one named claim, or run the queue agent over the queue."""
     parser = argparse.ArgumentParser(
         prog="uv run -m agent", description="Work the claims queue, or one claim."
     )
     parser.add_argument("claim_id", nargs="?", help="work only this claim")
-    parser.add_argument("--cap", type=int, help="work at most this many claims")
+    parser.add_argument(
+        "--cap", type=at_least_one, help="work at most this many claims"
+    )
     options = parser.parse_args(args)
     if options.claim_id:
         print(work_claim(options.claim_id))

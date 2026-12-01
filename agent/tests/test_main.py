@@ -1,3 +1,5 @@
+import pytest
+
 from agent import main
 from agent.tests.stubs import client
 
@@ -41,3 +43,12 @@ def test_nothing_waiting(monkeypatch, capsys):
     main.main([])
     assert calls == []
     assert capsys.readouterr().out == "No claims are waiting.\n"
+
+
+@pytest.mark.parametrize("cap", ["0", "-3"])
+def test_a_cap_below_one_is_refused(monkeypatch, capsys, cap):
+    calls = record(monkeypatch)
+    with pytest.raises(SystemExit):
+        main.main(["--cap", cap])
+    assert calls == []
+    assert "the cap must be at least 1" in capsys.readouterr().err

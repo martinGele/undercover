@@ -4,7 +4,11 @@ import json
 import os
 import sqlite3
 import threading
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Annotated
+
+from fastapi import Depends
 
 DATA = Path(__file__).parent.parent / "data"
 DEFAULT_DB = Path(__file__).parent / "undercover.db"
@@ -88,3 +92,15 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def database() -> Iterator[sqlite3.Connection]:
+    """Yield a connection to the database for one request."""
+    conn = connect()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+Db = Annotated[sqlite3.Connection, Depends(database)]

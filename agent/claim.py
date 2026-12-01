@@ -192,7 +192,7 @@ def outcome(claim: dict[str, Any], failure: str = "") -> str:
     if decision is None:
         line = f"{claim['claim_id']}: {STANDING[claim['status']]}"
         return f"{line}, after a failure: {failure}" if failure else line
-    line = f"{claim['claim_id']}: {decision['decision']}"
+    line = f"{claim['claim_id']}: decided, {decision['decision']}"
     if decision["decision"] == "approve":
         paid = "paid" if claim["payment"] else "waiting for sign-off"
         line += f", ${decision['payout']:,.2f}, {paid}"

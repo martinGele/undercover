@@ -66,8 +66,8 @@ def test_a_run_plans_works_and_ticks_off_its_claims():
     ]
     assert run["summary"] == summary
     assert run["finished_at"]
-    assert "CLM-1001: approve, $420.00, paid" in tool_results(queue)
-    assert "CLM-1004: decline" in tool_results(queue)
+    assert "CLM-1001: decided, approve, $420.00, paid" in tool_results(queue)
+    assert "CLM-1004: decided, decline" in tool_results(queue)
     waiting = queue.seen[1][-1].text
     assert '"claim_id": "CLM-1001"' in waiting
     assert "story" not in waiting
@@ -109,8 +109,8 @@ def test_a_failed_claim_does_not_stop_the_run_and_is_tried_again():
         m.text for m in queue.seen[-1] if isinstance(m, ToolMessage)
     ]
     assert first.startswith("CLM-1001: back in the queue to be tried again")
-    assert second == "CLM-1004: decline"
-    assert third == "CLM-1001: approve, $420.00, paid"
+    assert second == "CLM-1004: decided, decline"
+    assert third == "CLM-1001: decided, approve, $420.00, paid"
     assert claim("CLM-1001")["failures"] == 1
     assert claim("CLM-1001")["payment"]["amount"] == 420.0
 
@@ -217,8 +217,8 @@ def test_a_decided_claim_does_not_count_against_the_cap():
     queue = StubModel(replies=[work("CLM-1004"), work("CLM-1001"), "Done."])
     run_queue(1, queue, claim_models(CLM_1001=[script("CLM-1001")]))
     assert tool_results(queue) == [
-        "CLM-1004: decline",
-        "CLM-1001: approve, $420.00, paid",
+        "CLM-1004: decided, decline",
+        "CLM-1001: decided, approve, $420.00, paid",
     ]
 
 

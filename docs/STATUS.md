@@ -1,6 +1,6 @@
 # Status
 
-The pilot is built: every phase of `docs/PLAN.md` is done. The harness (`docs/HARNESS.md`) is being built from `docs/PLAN_HARNESS.md`: Phases 1 to 5 are done.
+The pilot is built: every phase of `docs/PLAN.md` is done. The harness is built: every phase of `docs/PLAN_HARNESS.md` is done, for the brief in `docs/HARNESS.md`.
 
 ## What's built
 
@@ -11,7 +11,7 @@ The pilot is built: every phase of `docs/PLAN.md` is done. The harness (`docs/HA
   - Claim states: `waiting`, `in_progress`, `awaiting_signoff`, `decided` and `needs_handler`. An approved payout over $1,000 waits in `awaiting_signoff`, and the backend refuses to pay it until a handler signs off, which releases the payment. A failure on an undecided claim puts it back to `waiting`; a second failure leaves it `needs_handler`, which can't be started again. A failure is refused once a claim has a decision.
 - `agent/`: the UnderCover Agent, on LangChain's `create_agent`. It reaches claims and its instructions only through the API.
   - `agent/queue.py`: the queue agent, which runs once per run. It lists the waiting claims, chooses the order, writes a to-do list to the run, hands each claim to `work_claim`, ticks the list off as it goes, tries a claim back in the queue again, and finishes with a summary for the handlers, which is stored on the run. `work_claim` refuses a new claim once the run's cap is reached. When the agent tries to finish with claims still to work (its own back in the queue, or new ones under the cap), the missed-claims check sends it back, up to three times. If the queue agent fails, the run is still finished, with a note saying it stopped.
-  - `agent/claim.py`: the claim agent, with one tool per backend operation it needs, and `work_claim`, which takes a claim from the queue, runs a fresh claim agent on it from an empty conversation, and reports back in one line built from the backend's record. If the agent fails or finishes without a decision, `work_claim` records a failure, so the claim goes back in the queue or, the second time, is left for a handler. If the agent approved $1,000 or less and stopped before paying, `work_claim` pays the recorded payout. A claim that is decided, waiting for sign-off or left for a handler is not worked again.
+  - `agent/claim.py`: the claim agent, with one tool per backend operation it needs, and `work_claim`, which takes a claim from the queue, runs a fresh claim agent on it from an empty conversation, and reports back in one line built from the backend's record, such as `CLM-1001: decided, approve, $420.00, paid`. If the agent fails or finishes without a decision, `work_claim` records a failure, so the claim goes back in the queue or, the second time, is left for a handler. If the agent approved $1,000 or less and stopped before paying, `work_claim` pays the recorded payout. A claim that is decided, waiting for sign-off or left for a handler is not worked again.
   - The claim agent is never handed the wording or the manual whole: it reads their contents and then the sections the claim needs, and each section it reads is a step on the claim. It posts each step in plain words, and posts refusals in full. Its instructions are in `backend/instructions/claim.md`, and the queue agent's in `backend/instructions/queue.md`.
   - Middleware: model calls and backend timeouts in tools are retried three times before the claim counts as failed, and a claim agent still going after 40 model calls is stopped.
   - `agent/model.py`: `deepseek/deepseek-v4.1-flash` on OpenRouter with low reasoning effort, or `MODEL_NAME` if set. The client retries rate-limited calls for about a minute and abandons a call after 120 seconds. A `MODEL_NAME` starting with `ollama/`, such as `ollama/qwen3.5:4b`, runs on the local Ollama server with a 16,384-token context, since Ollama's default of 4,096 cuts off the instructions. The model must support tools in Ollama.
@@ -31,4 +31,5 @@ The pilot is built: every phase of `docs/PLAN.md` is done. The harness (`docs/HA
 ## Not built yet
 
 - Scoring the agent against `data/evals/`
+- A way for a handler to act on a claim left for a handler in the dashboard
 - Sign-in, real payments and messages to customers, which the spec leaves out

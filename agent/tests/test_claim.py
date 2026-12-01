@@ -26,7 +26,7 @@ def test_work_a_claim_end_to_end():
     replies = script("CLM-1001")
     replies[-1] = "All done."
     line = work_claim("CLM-1001", StubModel(replies=replies))
-    assert line == "CLM-1001: approve, $420.00, paid"
+    assert line == "CLM-1001: decided, approve, $420.00, paid"
     record = claim("CLM-1001")
     assert record["status"] == "decided"
     assert record["payment"]["amount"] == 420.0
@@ -67,7 +67,7 @@ def test_every_claim_agent_starts_clean():
 
 def test_payment_over_the_limit_is_held():
     line = work_claim("CLM-1003", StubModel(replies=script("CLM-1003", payout=1500)))
-    assert line == "CLM-1003: approve, $1,500.00, waiting for sign-off"
+    assert line == "CLM-1003: decided, approve, $1,500.00, waiting for sign-off"
     assert claim("CLM-1003")["payment"] is None
     assert any(
         s.startswith("pay_claim was refused: Refused (409)") and "sign-off" in s
@@ -93,7 +93,7 @@ def test_a_backend_timeout_in_a_tool_is_retried(monkeypatch):
 
     monkeypatch.setattr(api, "backend", lambda: Flaky(app))
     line = work_claim("CLM-1001", StubModel(replies=script("CLM-1001")))
-    assert line == "CLM-1001: approve, $420.00, paid"
+    assert line == "CLM-1001: decided, approve, $420.00, paid"
     assert timeouts
 
 
@@ -134,7 +134,7 @@ def test_a_claim_agent_going_in_circles_is_stopped(monkeypatch):
 def test_an_unpaid_approval_is_paid_once_and_not_retried():
     replies = [decision("CLM-1001", "approve", 420.0), *FAILING]
     line = work_claim("CLM-1001", StubModel(replies=replies))
-    assert line == "CLM-1001: approve, $420.00, paid"
+    assert line == "CLM-1001: decided, approve, $420.00, paid"
     record = claim("CLM-1001")
     assert record["payment"]["amount"] == 420.0
     assert record["failures"] == 0
@@ -146,7 +146,7 @@ def test_an_unpaid_approval_is_paid_once_and_not_retried():
 def test_an_approval_over_the_limit_then_a_failure_waits_for_sign_off():
     replies = [decision("CLM-1003", "approve", 1500.0), *FAILING]
     line = work_claim("CLM-1003", StubModel(replies=replies))
-    assert line == "CLM-1003: approve, $1,500.00, waiting for sign-off"
+    assert line == "CLM-1003: decided, approve, $1,500.00, waiting for sign-off"
     record = claim("CLM-1003")
     assert record["status"] == "awaiting_signoff"
     assert record["payment"] is None
@@ -165,7 +165,7 @@ def test_a_decided_claim_is_not_worked_again():
         },
     )
     stub = StubModel(replies=[])
-    assert work_claim("CLM-1004", stub) == "CLM-1004: decline"
+    assert work_claim("CLM-1004", stub) == "CLM-1004: decided, decline"
     assert stub.seen == []
 
 
@@ -192,4 +192,11 @@ def test_long_steps_are_shortened():
 def test_pay_claim_tool_returns_the_refusal():
     assert pay_claim.invoke({"claim_id": "CLM-1001", "amount": 10.0}).startswith(
         "Refused (409)"
+    )
+
+
+def test_a_referral_is_reported_as_decided():
+    replies = [decision("CLM-1001", "refer", 0), "Referred."]
+    assert (
+        work_claim("CLM-1001", StubModel(replies=replies)) == "CLM-1001: decided, refer"
     )

@@ -254,15 +254,18 @@ Success criteria:
 What the run turned up, and the fixes:
 
 - Phase 4's live run wrote its summary in Markdown, which the dashboard shows as plain text. The queue instructions now ask for plain text with no Markdown.
+- The first capped trial worked five claims on its own in about a minute and a half, but the queue agent marked a referred claim (CLM-1018, a missing proof of value) as "left for a handler", and its summary told the handlers the claim had no decision. A referral is a decision, so the to-do list no longer matched the claims. `work_claim`'s line now says "decided" before every decision (`CLM-1018: decided, refer`), and the queue instructions say a referral's item is done, and that only a claim that failed twice is left for a handler.
+- Several reasons in that trial ran to four sentences. The claim instructions now say two or three sentences, never more.
+- After reseeding, the second capped trial worked the same five claims in about a minute and a half: CLM-1001 approved and paid $420.00, CLM-1008 ($2,240.00) and CLM-1011 ($1,150.00) approved and waiting for sign-off, CLM-1018 referred for proof of value and CLM-1010 declined. Every to-do item ended done, matching the claims, the summary was plain text and correct, and every reason was two or three sentences. Twenty claims stayed waiting and none was left in progress.
 
 Success criteria:
 
-- [ ] After `uv run -m backend.reset`, `uv run -m agent --cap 5` on the default model works five claims on its own. Five claims are decided, waiting for sign-off or left for a handler, 20 are waiting, and none is in progress
-- [ ] During the run, Playwright MCP shows the to-do list filling in and items being ticked off on the queue page, and a claim's steps arriving on its claim page, including the sections it read
-- [ ] The run's summary shows on the queue page and in the terminal, and the final to-do list matches the claims' states
-- [ ] `docs/SPEC.md` describes the manual, one run with a cap, the to-do list, claims left for a handler and the two sets of instructions
-- [ ] `docs/TECH_STACK.md` describes the queue agent and claim agent, the middleware, the default model and the end of the single `run(claim_id, thread_id)` entry point
-- [ ] `docs/STATUS.md` lists what's built and every command: `npm run dev`, `uv run -m agent`, `uv run -m agent --cap 5`, `uv run -m agent CLM-1001`, `uv run -m backend.reset` (including once after pulling this change) and `npm run check`
-- [ ] `npm run check` passes in full
+- [x] After `uv run -m backend.reset`, `uv run -m agent --cap 5` on the default model works five claims on its own. Five claims are decided, waiting for sign-off or left for a handler, 20 are waiting, and none is in progress
+- [x] During the run, Playwright MCP shows the to-do list filling in and items being ticked off on the queue page, and a claim's steps arriving on its claim page, including the sections it read
+- [x] The run's summary shows on the queue page and in the terminal, and the final to-do list matches the claims' states
+- [x] `docs/SPEC.md` describes the manual, one run with a cap, the to-do list, claims left for a handler and the two sets of instructions
+- [x] `docs/TECH_STACK.md` describes the queue agent and claim agent, the middleware, the default model and the end of the single `run(claim_id, thread_id)` entry point
+- [x] `docs/STATUS.md` lists what's built and every command: `npm run dev`, `uv run -m agent`, `uv run -m agent --cap 5`, `uv run -m agent CLM-1001`, `uv run -m backend.reset` (including once after pulling this change) and `npm run check`
+- [x] `npm run check` passes in full
 
 A run capped at five claims on DeepSeek V4.1 Flash should cost a few cents.

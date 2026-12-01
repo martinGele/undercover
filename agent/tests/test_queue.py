@@ -187,6 +187,29 @@ def test_the_check_gives_up_after_three_reminders():
     assert claim("CLM-1002")["status"] == "waiting"
 
 
+def test_the_run_counts_each_new_claim_once_against_its_cap():
+    run = Run(1, 1)
+    assert run.take_on(claim("CLM-1001")) is None
+    assert run.take_on(claim("CLM-1001")) is None
+    assert run.worked == ["CLM-1001"]
+    assert run.take_on(claim("CLM-1004")) == (
+        "Refused: this run is capped at 1 claims and has taken on 1."
+        " Leave CLM-1004 waiting."
+    )
+    client.post("/api/claims/CLM-1004/start")
+    client.post(
+        "/api/claims/CLM-1004/decision",
+        json={
+            "decision": "decline",
+            "payout": 0,
+            "reason": "Excluded.",
+            "policy_section": "Section 9",
+        },
+    )
+    assert run.take_on(claim("CLM-1004")) is None
+    assert run.worked == ["CLM-1001"]
+
+
 def test_a_queue_agent_that_keeps_failing_still_finishes_the_run():
     queue = StubModel(replies=[work("CLM-1001"), *FAILING])
     summary = run_queue(2, queue, claim_models(CLM_1001=[script("CLM-1001")]))

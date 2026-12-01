@@ -141,11 +141,16 @@ def outcome(claim: dict[str, Any], failure: str = "") -> str:
     return line
 
 
+def workable(claim: dict[str, Any]) -> bool:
+    """Whether a claim is still to be worked: waiting or in progress, undecided."""
+    return claim["status"] in ("waiting", "in_progress") and claim["decision"] is None
+
+
 def work_claim(claim_id: str, llm: BaseChatModel | None = None) -> str:
     """Work one claim with a fresh claim agent and report the outcome in one line."""
     claim = request("GET", f"/api/claims/{claim_id}")
     failure = ""
-    if claim["status"] in ("waiting", "in_progress") and claim["decision"] is None:
+    if workable(claim):
         claim, failure = decide(claim_id, llm)
     decision = claim["decision"]
     if (

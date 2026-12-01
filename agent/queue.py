@@ -14,7 +14,7 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
 from agent.api import call, instructions, request
-from agent.claim import work_claim
+from agent.claim import work_claim, workable
 from agent.model import model, retries
 
 # How often the missed-claims check sends the agent back before letting it finish.
@@ -29,6 +29,11 @@ class Todo(BaseModel):
     status: Literal["to_do", "in_progress", "done", "left_for_handler"]
 
 
+def waiting_claims() -> list[dict[str, Any]]:
+    """The claims waiting in the queue, in queue order."""
+    return [c for c in request("GET", "/api/claims") if c["status"] == "waiting"]
+
+
 class Run:
     """One run over the queue: its cap and the claims it has taken on."""
 
@@ -40,14 +45,26 @@ class Run:
 
     def missed(self) -> list[str]:
         """The waiting claims this run should still work: its own, then new ones."""
-        waiting = [
-            c["claim_id"]
-            for c in request("GET", "/api/claims")
-            if c["status"] == "waiting"
-        ]
+        waiting = [c["claim_id"] for c in waiting_claims()]
         again = [c for c in waiting if c in self.worked]
         new = [c for c in waiting if c not in self.worked]
         return again + new[: self.cap - len(self.worked)]
+
+    def take_on(self, claim: dict[str, Any]) -> str | None:
+        """Count a new claim against the cap.
+
+        Returns the refusal once the cap is reached.
+        """
+        claim_id = claim["claim_id"]
+        if not workable(claim) or claim_id in self.worked:
+            return None
+        if len(self.worked) >= self.cap:
+            return (
+                f"Refused: this run is capped at {self.cap} claims and has"
+                f" taken on {len(self.worked)}. Leave {claim_id} waiting."
+            )
+        self.worked.append(claim_id)
+        return None
 
 
 def queue_tools(run: Run, claim_model: ClaimModel) -> list[BaseTool]:
@@ -57,13 +74,7 @@ def queue_tools(run: Run, claim_model: ClaimModel) -> list[BaseTool]:
     def list_waiting_claims() -> str:
         """List the claims waiting in the queue, in queue order."""
         fields = ["claim_id", "claim_type", "summary", "submitted_on", "amount_claimed"]
-        return json.dumps(
-            [
-                {f: c[f] for f in fields}
-                for c in request("GET", "/api/claims")
-                if c["status"] == "waiting"
-            ]
-        )
+        return json.dumps([{f: c[f] for f in fields} for c in waiting_claims()])
 
     @tool
     def write_todos(todos: list[Todo]) -> str:
@@ -79,15 +90,9 @@ def queue_tools(run: Run, claim_model: ClaimModel) -> list[BaseTool]:
             found = call("GET", f"/api/claims/{claim_id}")
             if found.startswith("Refused"):
                 return found
-            claim = json.loads(found)
-            workable = claim["status"] in ("waiting", "in_progress")
-            if workable and claim["decision"] is None and claim_id not in run.worked:
-                if len(run.worked) >= run.cap:
-                    return (
-                        f"Refused: this run is capped at {run.cap} claims and has"
-                        f" taken on {len(run.worked)}. Leave {claim_id} waiting."
-                    )
-                run.worked.append(claim_id)
+            refusal = run.take_on(json.loads(found))
+            if refusal:
+                return refusal
             return work_claim(claim_id, claim_model(claim_id))
 
     return [list_waiting_claims, write_todos, work_claim_tool]

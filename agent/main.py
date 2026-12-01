@@ -2,15 +2,8 @@
 
 import argparse
 
-from agent.api import request
 from agent.claim import work_claim
-from agent.queue import run_queue
-
-
-def waiting_claims() -> list[str]:
-    """List the ids of the waiting claims, in queue order."""
-    claims = request("GET", "/api/claims")
-    return [c["claim_id"] for c in claims if c["status"] == "waiting"]
+from agent.queue import run_queue, waiting_claims
 
 
 def at_least_one(value: str) -> int:

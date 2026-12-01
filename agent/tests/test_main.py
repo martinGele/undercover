@@ -1,16 +1,23 @@
 import pytest
 
 from agent import main
-from agent.tests.stubs import client
+from agent.tests.stubs import StubModel, client
+
+MODEL = StubModel(replies=[])
 
 
 def record(monkeypatch):
     calls = []
+    monkeypatch.setattr(main, "model", lambda: MODEL)
     monkeypatch.setattr(
-        main, "work_claim", lambda claim_id: calls.append(("claim", claim_id)) or "one"
+        main,
+        "work_claim",
+        lambda claim_id, llm: calls.append(("claim", claim_id)) or "one",
     )
     monkeypatch.setattr(
-        main, "run_queue", lambda cap: calls.append(("queue", cap)) or "summary"
+        main,
+        "run_queue",
+        lambda cap, queue_model, claim_model: calls.append(("queue", cap)) or "summary",
     )
     return calls
 
@@ -35,6 +42,24 @@ def test_one_claim_starts_no_run(monkeypatch, capsys):
     assert calls == [("claim", "CLM-1001")]
     assert capsys.readouterr().out == "one\n"
     assert client.get("/api/runs/current").json() is None
+
+
+def test_the_agents_get_the_model_the_cli_builds(monkeypatch):
+    record(monkeypatch)
+    given = []
+    monkeypatch.setattr(
+        main, "work_claim", lambda claim_id, llm: given.append(llm) or "one"
+    )
+    monkeypatch.setattr(
+        main,
+        "run_queue",
+        lambda cap, queue_model, claim_model: (
+            given.extend([queue_model, claim_model("CLM-1001")]) or "summary"
+        ),
+    )
+    main.main(["CLM-1001"])
+    main.main(["--cap", "1"])
+    assert given == [MODEL, MODEL, MODEL]
 
 
 def test_nothing_waiting(monkeypatch, capsys):

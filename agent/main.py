@@ -3,6 +3,7 @@
 import argparse
 
 from agent.claim import work_claim
+from agent.model import model
 from agent.queue import run_queue, waiting_claims
 
 
@@ -25,10 +26,10 @@ def main(args: list[str]) -> None:
     )
     options = parser.parse_args(args)
     if options.claim_id:
-        print(work_claim(options.claim_id))
+        print(work_claim(options.claim_id, model()))
         return
     cap = options.cap or len(waiting_claims())
     if cap < 1:
         print("No claims are waiting.")
         return
-    print(run_queue(cap))
+    print(run_queue(cap, model(), lambda _: model()))

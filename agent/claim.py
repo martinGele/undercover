@@ -8,7 +8,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import tool
 
 from agent.api import call, instructions, request
-from agent.model import model, retries
+from agent.model import retries
 from agent.steps import StepRecorder
 
 REASON_LENGTH = 200
@@ -90,21 +90,21 @@ STANDING = {
 }
 
 
-def claim_agent(llm: BaseChatModel | None = None) -> Any:
+def claim_agent(llm: BaseChatModel) -> Any:
     """Build a claim agent, which decides one claim and stops if it goes in circles."""
     middleware: list[AgentMiddleware[Any, Any, Any]] = [
         ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="error"),
         *retries(),
     ]
     return create_agent(
-        llm or model(),
+        llm,
         tools=TOOLS,
         system_prompt=instructions()["claim"],
         middleware=middleware,
     )
 
 
-def decide(claim_id: str, llm: BaseChatModel | None) -> tuple[dict[str, Any], str]:
+def decide(claim_id: str, llm: BaseChatModel) -> tuple[dict[str, Any], str]:
     """Run a fresh claim agent on a claim. Report a failure if it decides nothing.
 
     Returns the claim as it now stands, and what went wrong, if anything did.
@@ -146,7 +146,7 @@ def workable(claim: dict[str, Any]) -> bool:
     return claim["status"] in ("waiting", "in_progress") and claim["decision"] is None
 
 
-def work_claim(claim_id: str, llm: BaseChatModel | None = None) -> str:
+def work_claim(claim_id: str, llm: BaseChatModel) -> str:
     """Work one claim with a fresh claim agent and report the outcome in one line."""
     claim = request("GET", f"/api/claims/{claim_id}")
     failure = ""

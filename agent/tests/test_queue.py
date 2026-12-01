@@ -247,4 +247,5 @@ def test_a_decided_claim_does_not_count_against_the_cap():
 
 def test_queue_instructions_name_exactly_the_agents_tools():
     named = set(re.findall(r"`([a-z_]+)`", instructions()["queue"]))
-    assert named == {t.name for t in queue_tools(Run(1, 1), lambda _: None)}
+    tools = queue_tools(Run(1, 1), lambda _: StubModel(replies=[]))
+    assert named == {t.name for t in tools}

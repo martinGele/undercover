@@ -15,13 +15,13 @@ from pydantic import BaseModel
 
 from agent.api import call, instructions, request
 from agent.claim import work_claim, workable
-from agent.model import model, retries
+from agent.model import retries
 
 # How often the missed-claims check sends the agent back before letting it finish.
 MAX_REMINDERS = 3
 SUMMARY_LENGTH = 2000
 
-ClaimModel = Callable[[str], BaseChatModel | None]
+ClaimModel = Callable[[str], BaseChatModel]
 
 
 class Todo(BaseModel):
@@ -126,11 +126,7 @@ class MissedClaimsCheck(AgentMiddleware):
         return {"messages": [HumanMessage(reminder)], "jump_to": "model"}
 
 
-def run_queue(
-    cap: int,
-    queue_model: BaseChatModel | None = None,
-    claim_model: ClaimModel = lambda _: None,
-) -> str:
+def run_queue(cap: int, queue_model: BaseChatModel, claim_model: ClaimModel) -> str:
     """Run the queue agent over the queue, capped at cap claims. Returns its summary."""
     created = request("POST", "/api/runs", {"cap": cap})
     run = Run(created["run_id"], cap)
@@ -139,7 +135,7 @@ def run_queue(
         *retries(),
     ]
     agent = create_agent(
-        queue_model or model(),
+        queue_model,
         tools=queue_tools(run, claim_model),
         system_prompt=instructions()["queue"],
         middleware=middleware,

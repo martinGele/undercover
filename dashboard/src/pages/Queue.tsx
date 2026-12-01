@@ -1,9 +1,9 @@
 import type { ClaimSummary, Status } from "../api";
 import { api } from "../api";
 import { claimType, money, statusLabels } from "../format";
-import { StatusBadge } from "../StatusBadge";
+import { RunPanel } from "../components/RunPanel";
+import { StatusBadge } from "../components/StatusBadge";
 import { REFRESH_MS, useData } from "../useData";
-import { RunPanel } from "./RunPanel";
 
 const order: Status[] = [
   "waiting",

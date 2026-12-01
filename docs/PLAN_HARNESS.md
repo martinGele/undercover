@@ -217,17 +217,17 @@ Success criteria:
 
 Success criteria:
 
-- [ ] A stub queue run over three claims writes a to-do list, works each claim through `work_claim`, marks each item done, and finishes. `GET /api/runs/current` shows every item done with the summary, and the summary is printed
-- [ ] With a cap of 2, a stub that tries a third claim is refused. Exactly two claims are worked and the rest stay `waiting`
-- [ ] A claim agent that fails doesn't stop the run: the next claim is decided
-- [ ] A claim that fails once goes back in the queue, is tried again in the same run and is decided, and it counts once against the cap
-- [ ] A claim that fails twice is `needs_handler`, its to-do item is `left_for_handler`, and the run carries on
-- [ ] A stub queue agent that tries to finish with one claim still waiting inside its cap is sent back with that claim's id and works it. The check stays quiet when nothing is missed, and gives up after three reminders
-- [ ] A queue agent whose model keeps failing still leaves the run finished with a note, and no claim in progress
-- [ ] `uv run -m agent CLM-1001` works one claim and creates no run
-- [ ] `GET /api/instructions` returns `queue` and `claim`, and a vitest test shows both on the instructions page
-- [ ] Live, after `uv run -m backend.reset`, `uv run -m agent --cap 2` works two claims, leaves 23 waiting and prints a summary
-- [ ] `npm run check` passes
+- [x] A stub queue run over three claims writes a to-do list, works each claim through `work_claim`, marks each item done, and finishes. `GET /api/runs/current` shows every item done with the summary, and the summary is printed
+- [x] With a cap of 2, a stub that tries a third claim is refused. Exactly two claims are worked and the rest stay `waiting`
+- [x] A claim agent that fails doesn't stop the run: the next claim is decided
+- [x] A claim that fails once goes back in the queue, is tried again in the same run and is decided, and it counts once against the cap
+- [x] A claim that fails twice is `needs_handler`, its to-do item is `left_for_handler`, and the run carries on
+- [x] A stub queue agent that tries to finish with one claim still waiting inside its cap is sent back with that claim's id and works it. The check stays quiet when nothing is missed, and gives up after three reminders
+- [x] A queue agent whose model keeps failing still leaves the run finished with a note, and no claim in progress
+- [x] `uv run -m agent CLM-1001` works one claim and creates no run
+- [x] `GET /api/instructions` returns `queue` and `claim`, and a vitest test shows both on the instructions page
+- [x] Live, after `uv run -m backend.reset`, `uv run -m agent --cap 2` works two claims, leaves 23 waiting and prints a summary
+- [x] `npm run check` passes
 
 ## Phase 5: The to-do list and claims left for a handler in the dashboard
 
@@ -253,7 +253,7 @@ Success criteria:
 
 What the run turned up, and the fixes:
 
-- (filled in during the build)
+- Phase 4's live run wrote its summary in Markdown, which the dashboard shows as plain text. The queue instructions now ask for plain text with no Markdown.
 
 Success criteria:
 

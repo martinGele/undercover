@@ -157,7 +157,7 @@ def claim_agent(llm: BaseChatModel | None = None) -> Any:
     return create_agent(
         llm or model(),
         tools=TOOLS,
-        system_prompt=instructions()["text"],
+        system_prompt=instructions()["claim"],
         middleware=middleware,
     )
 

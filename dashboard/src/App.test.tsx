@@ -101,12 +101,22 @@ it("shows an unknown claim's error", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("CLM-9999");
 });
 
-it("shows the instructions read only", async () => {
-  mockApi({ "/api/instructions": { text: "You are the UnderCover Agent." } });
+it("shows both sets of instructions read only", async () => {
+  mockApi({
+    "/api/instructions": {
+      queue: "Plan the run.",
+      claim: "You are the UnderCover Agent.",
+    },
+  });
   window.location.hash = "#/instructions";
   render(<App />);
+  const queue = await screen.findByRole("region", {
+    name: "Running the queue",
+  });
+  expect(within(queue).getByText("Plan the run.")).toBeDefined();
+  const claim = screen.getByRole("region", { name: "Working a claim" });
   expect(
-    await screen.findByText("You are the UnderCover Agent."),
+    within(claim).getByText("You are the UnderCover Agent."),
   ).toBeDefined();
   expect(screen.queryByRole("textbox")).toBeNull();
 });
@@ -121,7 +131,7 @@ it("shows an error when the instructions fail", async () => {
 it("follows the hash as it changes", async () => {
   mockApi({
     "/api/claims": [summary],
-    "/api/instructions": { text: "Instructions here" },
+    "/api/instructions": { queue: "Instructions here", claim: "" },
   });
   render(<App />);
   await screen.findByRole("link", { name: "CLM-1001" });

@@ -180,7 +180,7 @@ def test_a_section_that_does_not_exist_is_refused():
 
 
 def test_instructions_name_exactly_the_agents_tools():
-    named = set(re.findall(r"`([a-z_]+)`", instructions()["text"]))
+    named = set(re.findall(r"`([a-z_]+)`", instructions()["claim"]))
     assert named == {t.name for t in claim_agent.TOOLS}
 
 

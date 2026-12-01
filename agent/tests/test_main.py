@@ -1,20 +1,43 @@
 from agent import main
-from agent.tests.stubs import StubModel, client, script
+from agent.tests.stubs import client
 
 
-def test_main_works_only_waiting_claims_in_order(monkeypatch, capsys):
-    client.post("/api/claims/CLM-1002/start")
-    worked = []
+def record(monkeypatch):
+    calls = []
     monkeypatch.setattr(
-        main, "work_claim", lambda claim_id, llm: worked.append(claim_id) or "done"
+        main, "work_claim", lambda claim_id: calls.append(("claim", claim_id)) or "one"
     )
+    monkeypatch.setattr(
+        main, "run_queue", lambda cap: calls.append(("queue", cap)) or "summary"
+    )
+    return calls
+
+
+def test_the_queue_is_capped_at_every_waiting_claim(monkeypatch, capsys):
+    calls = record(monkeypatch)
+    client.post("/api/claims/CLM-1002/start")
     main.main([])
-    assert worked[:3] == ["CLM-1001", "CLM-1003", "CLM-1004"]
-    assert len(worked) == 24
-    assert "done" in capsys.readouterr().out
+    assert calls == [("queue", 24)]
+    assert capsys.readouterr().out == "summary\n"
 
 
-def test_main_works_one_claim(capsys):
-    main.main(["CLM-1004"], StubModel(replies=script("CLM-1004", "decline", 0)))
-    assert capsys.readouterr().out == "CLM-1004: decline\n"
-    assert client.get("/api/claims/CLM-1004").json()["status"] == "decided"
+def test_a_capped_run(monkeypatch):
+    calls = record(monkeypatch)
+    main.main(["--cap", "5"])
+    assert calls == [("queue", 5)]
+
+
+def test_one_claim_starts_no_run(monkeypatch, capsys):
+    calls = record(monkeypatch)
+    main.main(["CLM-1001"])
+    assert calls == [("claim", "CLM-1001")]
+    assert capsys.readouterr().out == "one\n"
+    assert client.get("/api/runs/current").json() is None
+
+
+def test_nothing_waiting(monkeypatch, capsys):
+    calls = record(monkeypatch)
+    monkeypatch.setattr(main, "waiting_claims", list)
+    main.main([])
+    assert calls == []
+    assert capsys.readouterr().out == "No claims are waiting.\n"

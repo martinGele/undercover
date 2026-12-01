@@ -77,6 +77,11 @@ export interface Step {
   created_at: string;
 }
 
+export interface Instructions {
+  queue: string;
+  claim: string;
+}
+
 export interface Handler {
   handler_id: string;
   name: string;
@@ -95,7 +100,7 @@ export const api = {
   claim: (id: string) => request<Claim>(`/api/claims/${id}`),
   policy: (id: string) => request<Policy>(`/api/claims/${id}/policy`),
   steps: (id: string) => request<Step[]>(`/api/claims/${id}/steps`),
-  instructions: () => request<{ text: string }>("/api/instructions"),
+  instructions: () => request<Instructions>("/api/instructions"),
   handlers: () => request<Handler[]>("/api/handlers"),
   signOff: (id: string, handlerId: string) =>
     request<Claim>(`/api/claims/${id}/signoff`, {

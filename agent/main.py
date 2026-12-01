@@ -1,9 +1,10 @@
 """Run the UnderCover Agent from the command line."""
 
-from langchain_core.language_models import BaseChatModel
+import argparse
 
 from agent.api import request
 from agent.claim import work_claim
+from agent.queue import run_queue
 
 
 def waiting_claims() -> list[str]:
@@ -12,7 +13,19 @@ def waiting_claims() -> list[str]:
     return [c["claim_id"] for c in claims if c["status"] == "waiting"]
 
 
-def main(args: list[str], llm: BaseChatModel | None = None) -> None:
-    """Work the claims named in args, or every waiting claim in queue order."""
-    for claim_id in args or waiting_claims():
-        print(work_claim(claim_id, llm))
+def main(args: list[str]) -> None:
+    """Work one named claim, or run the queue agent over the queue."""
+    parser = argparse.ArgumentParser(
+        prog="uv run -m agent", description="Work the claims queue, or one claim."
+    )
+    parser.add_argument("claim_id", nargs="?", help="work only this claim")
+    parser.add_argument("--cap", type=int, help="work at most this many claims")
+    options = parser.parse_args(args)
+    if options.claim_id:
+        print(work_claim(options.claim_id))
+        return
+    cap = options.cap or len(waiting_claims())
+    if cap < 1:
+        print("No claims are waiting.")
+        return
+    print(run_queue(cap))

@@ -139,6 +139,11 @@ class Text(BaseModel):
     text: str
 
 
+class Instructions(BaseModel):
+    queue: str
+    claim: str
+
+
 class SectionTitle(BaseModel):
     document: str
     section: int

@@ -99,7 +99,9 @@ def test_whole_wording_is_gone():
 
 
 def test_instructions():
-    assert "UnderCover Agent" in client.get("/api/instructions").json()["text"]
+    instructions = client.get("/api/instructions").json()
+    assert instructions["queue"].startswith("# Running the queue")
+    assert instructions["claim"].startswith("# Working a claim")
 
 
 def test_handlers():

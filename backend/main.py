@@ -19,6 +19,7 @@ from backend.models import (
     Decision,
     Failure,
     Handler,
+    Instructions,
     Payment,
     Plan,
     Policy,
@@ -36,7 +37,7 @@ from backend.models import (
 app = FastAPI(title="UnderCover")
 
 PLANS = json.loads((DATA / "plans.json").read_text())
-INSTRUCTIONS = Path(__file__).parent / "instructions.md"
+INSTRUCTIONS = Path(__file__).parent / "instructions"
 APPROVAL_LIMIT = json.loads((DATA / "company.json").read_text())[
     "payout_approval_limit"
 ]
@@ -177,9 +178,12 @@ def read_section(document: str, section: int) -> Section:
 
 
 @app.get("/api/instructions", operation_id="get_instructions")
-def get_instructions() -> Text:
-    """Get the UnderCover Agent's instructions."""
-    return Text(text=INSTRUCTIONS.read_text())
+def get_instructions() -> Instructions:
+    """Get the agent's instructions for running the queue and for working a claim."""
+    return Instructions(
+        queue=(INSTRUCTIONS / "queue.md").read_text(),
+        claim=(INSTRUCTIONS / "claim.md").read_text(),
+    )
 
 
 @app.get("/api/handlers", operation_id="list_handlers")

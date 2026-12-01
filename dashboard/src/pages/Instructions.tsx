@@ -11,10 +11,16 @@ export function Instructions() {
     <>
       <h1>Agent instructions</h1>
       <p className="note">
-        Read only. These are the instructions the agent works from.
+        Read only. These are the instructions the agent works from: one set for
+        running the queue, and one for the agent that works each claim.
       </p>
-      <section className="panel">
-        <pre className="instructions">{data.text}</pre>
+      <section className="panel" aria-label="Running the queue">
+        <h2>Running the queue</h2>
+        <pre className="instructions">{data.queue}</pre>
+      </section>
+      <section className="panel" aria-label="Working a claim">
+        <h2>Working a claim</h2>
+        <pre className="instructions">{data.claim}</pre>
       </section>
     </>
   );

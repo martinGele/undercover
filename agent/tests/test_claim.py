@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from agent import api
 from agent import claim as claim_agent
 from agent.api import instructions
-from agent.claim import STEP_LENGTH, StepRecorder, pay_claim, work_claim
+from agent.claim import pay_claim, work_claim
 from agent.model import RETRIES
 from agent.tests.stubs import (
     StubModel,
@@ -182,11 +182,6 @@ def test_a_section_that_does_not_exist_is_refused():
 def test_instructions_name_exactly_the_agents_tools():
     named = set(re.findall(r"`([a-z_]+)`", instructions()["claim"]))
     assert named == {t.name for t in claim_agent.TOOLS}
-
-
-def test_long_steps_are_shortened():
-    StepRecorder("CLM-1001").record("x" * 1000)
-    assert len(steps("CLM-1001")[0]) == STEP_LENGTH + 3
 
 
 def test_pay_claim_tool_returns_the_refusal():

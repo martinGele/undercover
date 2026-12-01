@@ -165,14 +165,14 @@ Success criteria:
 
 Success criteria:
 
-- [ ] `GET /api/runs/current` returns null before any run, and the latest run once there are two
-- [ ] `POST /api/runs` with `{"cap": 5}` returns a run with its id, a cap of 5, an empty to-do list and no summary
-- [ ] `PUT /api/runs/{run_id}/todos` with one item in each of the four statuses stores them and returns them in order. An unknown status returns 422
-- [ ] `POST /api/runs/{run_id}/finish` records the summary and the finish time
-- [ ] `record_failure` on an undecided claim in progress sets it back to `waiting` with `failures` at 1 and adds a step with the reason. A second failure sets `needs_handler`, and `start_claim` on that claim returns 409
-- [ ] `record_failure` on a waiting, decided or waiting-for-sign-off claim returns 409 and leaves the claim unchanged
-- [ ] A claim that failed once can be started, decided and paid. A second decision and a second payment both return 409
-- [ ] `npm run check:python` passes with coverage at or above 80%
+- [x] `GET /api/runs/current` returns null before any run, and the latest run once there are two
+- [x] `POST /api/runs` with `{"cap": 5}` returns a run with its id, a cap of 5, an empty to-do list and no summary
+- [x] `PUT /api/runs/{run_id}/todos` with one item in each of the four statuses stores them and returns them in order. An unknown status returns 422
+- [x] `POST /api/runs/{run_id}/finish` records the summary and the finish time
+- [x] `record_failure` on an undecided claim in progress sets it back to `waiting` with `failures` at 1 and adds a step with the reason. A second failure sets `needs_handler`, and `start_claim` on that claim returns 409
+- [x] `record_failure` on a waiting, decided or waiting-for-sign-off claim returns 409 and leaves the claim unchanged
+- [x] A claim that failed once can be started, decided and paid. A second decision and a second payment both return 409
+- [x] `npm run check:python` passes with coverage at or above 80%
 
 ## Phase 3: A fresh claim agent for each claim, through `work_claim`
 

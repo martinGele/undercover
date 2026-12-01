@@ -13,19 +13,24 @@ from backend.documents import SECTIONS
 from backend.models import (
     AddOn,
     Amount,
+    Cap,
     Claim,
     ClaimSummary,
     Decision,
+    Failure,
     Handler,
     Payment,
     Plan,
     Policy,
     PreviousClaim,
+    Run,
     Section,
     SectionTitle,
     SignOff,
     Step,
+    Summary,
     Text,
+    Todos,
 )
 
 app = FastAPI(title="UnderCover")
@@ -35,6 +40,8 @@ INSTRUCTIONS = Path(__file__).parent / "instructions.md"
 APPROVAL_LIMIT = json.loads((DATA / "company.json").read_text())[
     "payout_approval_limit"
 ]
+# A claim that fails this many times before a decision is left for a handler.
+MAX_FAILURES = 2
 
 
 def database() -> Iterator[sqlite3.Connection]:
@@ -86,6 +93,7 @@ def to_claim(db: sqlite3.Connection, row: sqlite3.Row) -> Claim:
         status=row["status"],
         decision=decision,
         payment=payment,
+        failures=row["failures"],
     )
 
 
@@ -189,6 +197,8 @@ def conflict(message: str) -> HTTPException:
 def start_claim(claim_id: str, db: Db) -> Claim:
     """Take a waiting claim, or resume an undecided one, and mark it in progress."""
     row = claim_row(db, claim_id)
+    if row["status"] == "needs_handler":
+        raise conflict(f"{claim_id} is left for a handler")
     if row["status"] not in ("waiting", "in_progress") or row["decision"]:
         raise conflict(f"{claim_id} is already decided")
     db.execute(
@@ -212,8 +222,13 @@ def list_steps(claim_id: str, db: Db) -> list[Step]:
 def add_step(claim_id: str, step: Text, db: Db) -> Step:
     """Record one step the agent took on a claim."""
     claim_row(db, claim_id)
+    return insert_step(db, claim_id, step.text)
+
+
+def insert_step(db: sqlite3.Connection, claim_id: str, text: str) -> Step:
+    """Add a step to a claim and return it."""
     cursor = db.execute(
-        "INSERT INTO steps (claim_id, text) VALUES (?, ?)", (claim_id, step.text)
+        "INSERT INTO steps (claim_id, text) VALUES (?, ?)", (claim_id, text)
     )
     row = db.execute(
         "SELECT id, text, created_at FROM steps WHERE id = ?", (cursor.lastrowid,)
@@ -287,3 +302,77 @@ def sign_off_claim(claim_id: str, sign_off: SignOff, db: Db) -> Claim:
         (handler["name"], claim_id),
     )
     return get_claim(claim_id, db)
+
+
+@app.post("/api/claims/{claim_id}/failure", operation_id="record_failure")
+def record_failure(claim_id: str, failure: Failure, db: Db) -> Claim:
+    """Put an undecided claim the agent failed on back in the queue, or leave it."""
+    row = claim_row(db, claim_id)
+    if row["status"] != "in_progress" or row["decision"]:
+        raise conflict(f"{claim_id} is not an undecided claim in progress")
+    failures = row["failures"] + 1
+    if failures < MAX_FAILURES:
+        status, outcome = "waiting", "It is back in the queue to be tried again."
+    else:
+        status, outcome = (
+            "needs_handler",
+            "It has failed twice and is left for a handler.",
+        )
+    db.execute(
+        "UPDATE claims SET status = ?, failures = ? WHERE claim_id = ?",
+        (status, failures, claim_id),
+    )
+    insert_step(db, claim_id, f"Failed: {failure.reason} {outcome}")
+    return get_claim(claim_id, db)
+
+
+def to_run(row: sqlite3.Row) -> Run:
+    """Build a run from its row."""
+    return Run(**{**dict(row), "todos": json.loads(row["todos"])})
+
+
+def run_row(db: sqlite3.Connection, run_id: int) -> sqlite3.Row:
+    """Fetch a run's row, or raise 404."""
+    row = db.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, f"No run {run_id}")
+    return row
+
+
+@app.post("/api/runs", operation_id="start_run")
+def start_run(cap: Cap, db: Db) -> Run:
+    """Start a run of the agent over the queue, capped at a number of claims."""
+    return to_run(
+        db.execute(
+            "INSERT INTO runs (cap) VALUES (?) RETURNING *", (cap.cap,)
+        ).fetchone()
+    )
+
+
+@app.get("/api/runs/current", operation_id="get_current_run")
+def get_current_run(db: Db) -> Run | None:
+    """Get the latest run with its to-do list, or null before the first run."""
+    row = db.execute("SELECT * FROM runs ORDER BY run_id DESC LIMIT 1").fetchone()
+    return to_run(row) if row else None
+
+
+@app.put("/api/runs/{run_id}/todos", operation_id="write_todos")
+def write_todos(run_id: int, todos: Todos, db: Db) -> Run:
+    """Replace a run's to-do list with the agent's latest one."""
+    run_row(db, run_id)
+    db.execute(
+        "UPDATE runs SET todos = ? WHERE run_id = ?",
+        (json.dumps([t.model_dump() for t in todos.todos]), run_id),
+    )
+    return to_run(run_row(db, run_id))
+
+
+@app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
+def finish_run(run_id: int, summary: Summary, db: Db) -> Run:
+    """Finish a run with the agent's summary for the handlers."""
+    run_row(db, run_id)
+    db.execute(
+        "UPDATE runs SET finished_at = CURRENT_TIMESTAMP, summary = ? WHERE run_id = ?",
+        (summary.summary, run_id),
+    )
+    return to_run(run_row(db, run_id))

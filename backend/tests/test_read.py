@@ -131,6 +131,11 @@ def test_operation_ids():
         "record_decision",
         "pay_claim",
         "sign_off_claim",
+        "record_failure",
+        "start_run",
+        "get_current_run",
+        "write_todos",
+        "finish_run",
     }
 
 

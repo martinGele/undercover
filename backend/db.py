@@ -23,7 +23,8 @@ CREATE TABLE claims (
     reason TEXT,
     policy_section TEXT,
     paid_amount REAL,
-    signed_off_by TEXT
+    signed_off_by TEXT,
+    failures INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE policies (policy_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE customers (customer_id TEXT PRIMARY KEY, data TEXT NOT NULL);
@@ -32,6 +33,14 @@ CREATE TABLE steps (
     claim_id TEXT NOT NULL,
     text TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE runs (
+    run_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cap INTEGER NOT NULL,
+    started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at TEXT,
+    summary TEXT,
+    todos TEXT NOT NULL DEFAULT '[]'
 );
 """
 

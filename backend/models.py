@@ -4,8 +4,11 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-Status = Literal["waiting", "in_progress", "awaiting_signoff", "decided"]
+Status = Literal[
+    "waiting", "in_progress", "awaiting_signoff", "decided", "needs_handler"
+]
 DecisionKind = Literal["approve", "decline", "refer"]
+TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
 
 
 class Item(BaseModel):
@@ -67,6 +70,7 @@ class Claim(BaseModel):
     status: Status
     decision: Decision | None
     payment: Payment | None
+    failures: int
 
 
 class Plan(BaseModel):
@@ -151,3 +155,33 @@ class Amount(BaseModel):
 
 class SignOff(BaseModel):
     handler_id: str
+
+
+class Failure(BaseModel):
+    reason: str = Field(min_length=1)
+
+
+class Todo(BaseModel):
+    text: str = Field(min_length=1)
+    status: TodoStatus
+
+
+class Todos(BaseModel):
+    todos: list[Todo]
+
+
+class Cap(BaseModel):
+    cap: int = Field(gt=0)
+
+
+class Summary(BaseModel):
+    summary: str = Field(min_length=1)
+
+
+class Run(BaseModel):
+    run_id: int
+    cap: int
+    started_at: str
+    finished_at: str | None
+    summary: str | None
+    todos: list[Todo]

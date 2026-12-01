@@ -9,7 +9,7 @@ In the pilot, Python code organizes the work. A loop feeds the agent one claim a
 ### Two agents
 
 - **The queue agent** runs once for each run. Its tools are `list_waiting_claims`, `write_todos` and `work_claim`. It sees claim summaries and one-line results, never a claim in full, so its context stays small however long the run gets. It chooses the order, keeps the to-do list, and ends with a short summary for the handlers.
-- **The claim agent** is a subagent. `work_claim` starts a new one for each claim, with an empty conversation. Its tools are `start_claim`, `get_claim`, `get_policy`, `get_claim_history`, `list_sections`, `read_section`, `record_decision` and `pay_claim`. Like the pilot, it posts every step to its claim.
+- **The claim agent** is a subagent. `work_claim` starts a new one for each claim, with an empty conversation. Its tools are `get_claim`, `get_policy`, `get_claim_history`, `list_sections`, `read_section`, `record_decision` and `pay_claim`. Like the pilot, it posts every step to its claim.
 
 Both agents are LangChain's `create_agent`. The subagent is just a tool that runs another `create_agent`, so we add no new framework, as the brief asks. `deepagents` is installed for the labs, but the product doesn't use it.
 
@@ -19,7 +19,7 @@ Both agents are LangChain's `create_agent`. The subagent is just a tool that run
 
 1. **It checks the claim first.** If a claim is decided, waiting for sign-off or left for a handler, it isn't worked again, and the tool says so.
 2. **It enforces the cap.** A new claim past the run's cap is refused and stays waiting. When a claim already in this run is tried again, it doesn't count a second time.
-3. **It runs a fresh claim agent** on a new thread.
+3. **It takes the claim from the queue and runs a fresh claim agent** on it. The harness starts the claim, not the agent, so the claim is in progress before the model is called and any failure is counted.
 4. **It reports back in one line built from the backend's record**, not from the model's reply: `CLM-1001: approve, $420.00, paid`, `CLM-1003: approve, $1,500.00, waiting for sign-off` or `CLM-1004: decline`. The queue agent and the summary can only repeat what actually happened.
 5. **It deals with failures.** The claim agent may raise an error, or finish without recording a decision (the pilot's CLM-1020 problem). Either way, `work_claim` reports a failure to the backend. The backend puts the claim back in the queue, or leaves it for a handler if this is its second failure. The line says which happened.
 6. **It finishes an unpaid approval.** Sometimes the claim agent records an approval of $1,000 or less and then stops before paying. That claim is decided, so it isn't tried again. Instead, `work_claim` pays the recorded payout, which the backend allows only once.
@@ -183,22 +183,24 @@ Success criteria:
 - `work_claim(claim_id)`, which works as the approach describes
 - `uv run -m agent CLM-1001` goes through `work_claim` and prints its line. Until Phase 4, `uv run -m agent` with no claim still loops over the waiting claims in code, but now through `work_claim`
 
+**A change made while building:** the plan gave the claim agent `start_claim`. If the model failed before calling it, the claim stayed `waiting`, `record_failure` refused it, and the failure was never counted, so a claim that always failed early would be tried forever. `work_claim` now starts the claim itself before running the claim agent, and `start_claim` is no longer one of the agent's tools.
+
 **Why this way:** this phase builds the part that keeps a run alive when a claim goes wrong, and tests every failure on its own with a stub model, before an agent is put in charge of the queue.
 
 Success criteria:
 
-- [ ] A stub claim agent works `CLM-1001` end to end, and `work_claim` returns `CLM-1001: approve, $420.00, paid` from the backend's record
-- [ ] Every claim agent starts clean. The first model call for the third claim of a run gets the same two messages as the first claim did: its instructions and "Work claim …"
-- [ ] A model call that fails once is retried, and the claim is decided
-- [ ] A backend request that times out inside a tool is retried, and the claim is decided
-- [ ] A claim agent that raises leaves the claim `waiting` with one failure, and the line says it is back in the queue. A second failure leaves it `needs_handler`, and the line says it is left for a handler
-- [ ] A claim agent that finishes without `record_decision` counts as a failure in the same way
-- [ ] A stub that never stops calling tools is stopped by the model call limit and counts as a failure
-- [ ] A claim agent that approves $420 and fails before paying leaves the claim decided and paid once by `work_claim`, with no failure counted
-- [ ] A claim agent that approves $1,500 and then fails leaves the claim `awaiting_signoff` with no payment and no failure counted
-- [ ] `work_claim` on a decided claim doesn't start a claim agent and says the claim is already decided
-- [ ] Live, after `uv run -m backend.reset`, `uv run -m agent CLM-1003` prints one line that matches the claim's record in the backend
-- [ ] `npm run check:python` passes
+- [x] A stub claim agent works `CLM-1001` end to end, and `work_claim` returns `CLM-1001: approve, $420.00, paid` from the backend's record
+- [x] Every claim agent starts clean. The first model call for the third claim of a run gets the same two messages as the first claim did: its instructions and "Work claim …"
+- [x] A model call that fails once is retried, and the claim is decided
+- [x] A backend request that times out inside a tool is retried, and the claim is decided
+- [x] A claim agent that raises leaves the claim `waiting` with one failure, and the line says it is back in the queue. A second failure leaves it `needs_handler`, and the line says it is left for a handler
+- [x] A claim agent that finishes without `record_decision` counts as a failure in the same way
+- [x] A stub that never stops calling tools is stopped by the model call limit and counts as a failure
+- [x] A claim agent that approves $420 and fails before paying leaves the claim decided and paid once by `work_claim`, with no failure counted
+- [x] A claim agent that approves $1,500 and then fails leaves the claim `awaiting_signoff` with no payment and no failure counted
+- [x] `work_claim` on a decided claim doesn't start a claim agent and says the claim is already decided
+- [x] Live, after `uv run -m backend.reset`, `uv run -m agent CLM-1003` prints one line that matches the claim's record in the backend
+- [x] `npm run check:python` passes
 
 ## Phase 4: The queue agent, its to-do list and its cap
 
